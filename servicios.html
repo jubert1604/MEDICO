@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Planilla CEDEMER - Dr. Stalin Rodríguez</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; background-color: #525659; display: flex; justify-content: center; }
+        .page { width: 215.9mm; min-height: 279.4mm; padding: 10mm 15mm; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.5); box-sizing: border-box; margin: 20px; display: flex; flex-direction: column; }
+        .header-container { text-align: center; position: relative; margin-bottom: 5px; }
+        .logo-img { position: absolute; left: 0; top: 0; width: 90px; height: auto; }
+        .cedemer-text { font-weight: 900; font-style: italic; font-size: 32pt; margin: 0; text-transform: uppercase; line-height: 1; font-family: 'Arial Black', sans-serif; color: #000; }
+        .header-info { font-size: 11pt; font-weight: bold; margin: 2px 0; }
+        .header-address { font-size: 8.5pt; line-height: 1.2; margin-bottom: 10px; }
+        .main-title { text-align: center; font-weight: bold; text-decoration: underline; font-size: 13pt; margin: 12px 0; }
+        .top-fields { display: flex; justify-content: space-between; font-size: 10pt; font-weight: bold; margin-bottom: 15px; }
+        .top-fields input { border: none; border-bottom: 1px solid #000; font-size: 10pt; outline: none; width: 160px; font-weight: normal; }
+        table { width: 100%; border-collapse: collapse; border: 1.5px solid black; flex-grow: 1; }
+        th { border: 1px solid black; font-size: 8pt; padding: 6px 2px; text-align: left; background-color: #f2f2f2; }
+        td { border: 1px solid black; height: 26px; padding: 0; }
+        td input { width: 100%; height: 100%; border: none; padding: 0 4px; box-sizing: border-box; font-size: 9pt; outline: none; }
+        .no-print { position: fixed; left: 15px; top: 20px; display: flex; flex-direction: column; gap: 10px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 100; width: 180px; }
+        button { padding: 10px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; font-size: 13px; }
+        .btn-print { background: #1a73e8; color: white; }
+        .btn-archive { background: #fbbc05; color: black; }
+        .btn-excel { background: #1d6f42; color: white; }
+        .btn-history { background: #6c757d; color: white; }
+        @media print { body { background: white; } .no-print { display: none; } .page { box-shadow: none; margin: 0; width: 100%; padding: 5mm; } td { height: 28px; } }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <strong style="margin-bottom:5px; display:block; border-bottom:1px solid #ccc;">PANEL CEDEMER</strong>
+    <button class="btn-print" onclick="window.print()">🖨️ Imprimir Hoja</button>
+    <button class="btn-archive" onclick="guardarEnHistorial()">💾 Archivar Relación</button>
+    <button class="btn-excel" onclick="exportarExcel()">📊 Exportar Excel</button>
+    <hr style="width:100%">
+    <button class="btn-history" onclick="irAlHistorial()">📂 Ver Historial</button>
+    <button style="background:#d93025; color:white;" onclick="borrarDatos()">🗑️ Limpiar Planilla</button>
+</div>
+
+<div class="page">
+    <div class="header-container">
+        <img src="logo.png" alt="" class="logo-img" onerror="this.style.opacity='0'">
+        <h1 class="cedemer-text">CEDEMER</h1>
+        <div class="header-info">Centro Medico Dr. Ramirez y Asociados., SRL</div>
+        <div class="header-address">
+            Calle Mella No. 24 Esq. Capotillo<br>
+            San Juan de la Maguana, Rep. Dom. 809-557-2585 · 2253 · 4463<br>
+            E-mail: contac_med_drramirez@gmail.com
+        </div>
+    </div>
+
+    <div class="main-title">RELACION DE SERVICIOS PRESTADOS</div>
+
+    <div class="top-fields">
+        <div>ARS - <input type="text" id="ars" oninput="autoSave()"></div>
+        <div>DR. STALIN RODRIGUEZ</div>
+        <div>CODIGO: <input type="text" id="codigo" oninput="autoSave()"></div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width:30px; text-align:center;">O.</th>
+                <th>NOMBRE DEL PACIENTE</th>
+                <th style="width:12%">NSS</th>
+                <th style="width:12%">FECHA</th>
+                <th style="width:15%">AUTORIZACION</th>
+                <th style="width:10%">VALOR $</th>
+                <th style="width:15%">TIPO/SERVICIO</th>
+            </tr>
+        </thead>
+        <tbody id="tabla-pacientes"></tbody>
+    </table>
+</div>
+
+<script>
+    const TOTAL_PACIENTES = 30;
+    const tabla = document.getElementById('tabla-pacientes');
+
+    function inicializar() {
+        const datos = JSON.parse(localStorage.getItem('cedemer_excel_db')) || {};
+        document.getElementById('ars').value = datos.ars || '';
+        document.getElementById('codigo').value = datos.codigo || '';
+
+        for (let i = 1; i <= TOTAL_PACIENTES; i++) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td style="text-align:center; font-weight:bold; font-size:8pt;">${i}</td>` + 
+                [1,2,3,4,5,6].map(j => `<td><input type="text" id="p_${i}_${j}" oninput="autoSave()" value="${datos['p_'+i+'_'+j] || ''}"></td>`).join('');
+            tabla.appendChild(tr);
+        }
+    }
+
+    function autoSave() {
+        const data = { ars: document.getElementById('ars').value, codigo: document.getElementById('codigo').value };
+        for (let i = 1; i <= TOTAL_PACIENTES; i++) {
+            for (let j = 1; j <= 6; j++) {
+                data[`p_${i}_${j}`] = document.getElementById(`p_${i}_${j}`).value;
+            }
+        }
+        localStorage.setItem('cedemer_excel_db', JSON.stringify(data));
+    }
+
+    function guardarEnHistorial() {
+        const ars = document.getElementById('ars').value;
+        if (!ars) { alert("Escribe el nombre de la ARS antes de archivar."); return; }
+        
+        const historial = JSON.parse(localStorage.getItem('cedemer_historico_global')) || [];
+        const dataActual = JSON.parse(localStorage.getItem('cedemer_excel_db'));
+        
+        historial.push({ 
+            ...dataActual, 
+            id: Date.now(), 
+            fechaGuardado: new Date().toLocaleString() 
+        });
+        
+        localStorage.setItem('cedemer_historico_global', JSON.stringify(historial));
+        alert("✅ Relación guardada exitosamente.");
+    }
+
+    function irAlHistorial() { window.location.href = 'historial.html'; }
+
+    function borrarDatos() {
+        if(confirm("¿Limpiar la planilla actual? (No borra el historial)")) {
+            localStorage.removeItem('cedemer_excel_db');
+            location.reload();
+        }
+    }
+
+    function exportarExcel() {
+        const ars = document.getElementById('ars').value || "CEDEMER";
+        const dataRows = [
+            ["CEDEMER - RELACION DE SERVICIOS PRESTADOS"],
+            [`ARS: ${ars}`, "", "CODIGO:", document.getElementById('codigo').value],
+            ["O.", "PACIENTE", "NSS", "FECHA", "AUTORIZACIÓN", "VALOR $", "SERVICIO"]
+        ];
+        for (let i = 1; i <= TOTAL_PACIENTES; i++) {
+            const row = [i];
+            for (let j = 1; j <= 6; j++) row.push(document.getElementById(`p_${i}_${j}`).value);
+            dataRows.push(row);
+        }
+        const ws = XLSX.utils.aoa_to_sheet(dataRows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Relacion");
+        XLSX.writeFile(wb, `CEDEMER_${ars}.xlsx`);
+    }
+
+    window.onload = inicializar;
+</script>
+</body>
+</html>

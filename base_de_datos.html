@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Base de Datos Médica</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Arial', sans-serif; padding: 40px; background: #f0f2f5; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        h2 { color: #00468b; border-bottom: 3px solid #8ecae6; padding-bottom: 10px; }
+        
+        /* Estilos del Respaldador (Backup PC) */
+        .seccion-respaldo { 
+            background: #e8f4fd; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin: 20px 0; 
+            border: 1px solid #8ecae6; 
+            display: flex; 
+            gap: 12px; 
+            align-items: center; 
+        }
+
+        /* Estilos del Buscador */
+        .busqueda-container { margin: 20px 0; position: relative; }
+        #buscador { 
+            width: 100%; 
+            padding: 12px 15px; 
+            border: 2px solid #8ecae6; 
+            border-radius: 8px; 
+            font-size: 16px; 
+            box-sizing: border-box;
+            outline: none;
+        }
+        #buscador:focus { border-color: #00468b; box-shadow: 0 0 8px rgba(0,70,139,0.2); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background: #00468b; color: white; }
+        tr:nth-child(even) { background: #f8fbff; }
+        tr:hover { background: #f1f1f1; }
+
+        .controles { margin-bottom: 10px; display: flex; gap: 10px; align-items: center; }
+        
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; text-decoration: none; font-size: 14px; display: inline-block; }
+        .btn-excel { background: #28a745; }
+        .btn-volver { background: #6c757d; }
+        .btn-borrar { background: #dc3545; margin-left: auto; }
+        .btn-backup { background: #00468b; }
+        .btn-import { background: #17a2b8; }
+        
+        .btn-visualizar { 
+            background: #ffc107; 
+            color: #000; 
+            padding: 6px 12px; 
+            border-radius: 4px; 
+            border: 1px solid #e0a800;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn-visualizar:hover { background: #e0a800; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📋 Registro Histórico de Recetas</h2>
+    
+    <div class="controles">
+        <a href="recetas.html" class="btn btn-volver">⬅️ Volver al Recetas</a>
+        <button class="btn btn-excel" onclick="exportarExcel()">📥 Descargar en Excel (.xlsx)</button>
+        <button class="btn btn-borrar" onclick="borrarTodo()">🗑️ Limpiar Base de Datos</button>
+    </div>
+
+    <!-- NUEVA SECCIÓN DE RESPALDO PARA OTRA PC -->
+    <div class="seccion-respaldo">
+        <span style="font-size: 14px; font-weight: bold; color: #00468b;">Mover datos a otra PC:</span>
+        <button class="btn btn-backup" onclick="exportarCopiaSeguridad()">📥 Descargar Copia (.json)</button>
+        <label for="importFile" class="btn btn-import">📤 Subir Copia (.json)</label>
+        <input type="file" id="importFile" style="display:none" onchange="importarCopiaSeguridad(event)">
+    </div>
+
+    <div class="busqueda-container">
+        <input type="text" id="buscador" placeholder="🔍 Buscar paciente por nombre..." onkeyup="filtrarPacientes()">
+    </div>
+
+    <table id="tabla-pacientes">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Paciente</th>
+                <th>Edad</th>
+                <th>Prescripción (Resumen)</th>
+                <th style="text-align: center;">Acción</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    function filtrarPacientes() {
+        const busqueda = document.getElementById("buscador").value.toLowerCase();
+        const filas = document.querySelector("#tabla-pacientes tbody").rows;
+        for (let i = 0; i < filas.length; i++) {
+            const nombrePaciente = filas[i].cells[1].innerText.toLowerCase();
+            filas[i].style.display = nombrePaciente.includes(busqueda) ? "" : "none";
+        }
+    }
+
+    function mostrarDatos() {
+        const datos = JSON.parse(localStorage.getItem('db_medica')) || [];
+        const cuerpo = document.querySelector("#tabla-pacientes tbody");
+        cuerpo.innerHTML = datos.length === 0 ? "<tr><td colspan='5' style='text-align:center'>No hay registros.</td></tr>" : "";
+
+        datos.slice().reverse().forEach((r) => {
+            const fila = cuerpo.insertRow();
+            fila.insertCell(0).innerText = r.fecha;
+            fila.insertCell(1).innerText = r.nombre;
+            fila.insertCell(2).innerText = r.edad;
+            
+            const resumen = r.prescripcion.length > 50 ? r.prescripcion.substring(0, 50) + "..." : r.prescripcion;
+            fila.insertCell(3).innerText = resumen;
+
+            const celdaAccion = fila.insertCell(4);
+            celdaAccion.style.textAlign = "center";
+            
+            const btnVis = document.createElement("button");
+            btnVis.innerText = "Visualizar";
+            btnVis.className = "btn-visualizar";
+            btnVis.onclick = () => cargarParaReimprimir(r);
+            celdaAccion.appendChild(btnVis);
+        });
+    }
+
+    function cargarParaReimprimir(datosRecetas) {
+        sessionStorage.setItem('reimprimir_recetas', JSON.stringify(datosRecetas));
+        window.location.href = "recetas.html";
+    }
+
+    function exportarExcel() {
+        const datos = JSON.parse(localStorage.getItem('db_medica')) || [];
+        if (datos.length === 0) return alert("No hay datos para exportar.");
+        const hoja = XLSX.utils.json_to_sheet(datos);
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, "Historial_Recetas");
+        XLSX.writeFile(libro, "Reporte_Pacientes_DrStalin.xlsx");
+    }
+
+    function borrarTodo() {
+        if (confirm("¿Seguro que desea borrar todo el historial?")) {
+            localStorage.removeItem('db_medica');
+            mostrarDatos();
+        }
+    }
+
+    // --- FUNCIONES DE COPIA DE SEGURIDAD (BACKUP) ---
+
+    function exportarCopiaSeguridad() {
+        const datos = localStorage.getItem('db_medica');
+        if (!datos || datos === "[]") return alert("No hay datos para exportar.");
+        
+        const blob = new Blob([datos], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BACKUP_RECETAS_DR_STALIN_${new Date().toLocaleDateString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function importarCopiaSeguridad(event) {
+        const archivo = event.target.files[0];
+        if (!archivo) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const contenido = e.target.result;
+                JSON.parse(contenido); // Valida que sea JSON
+                
+                if (confirm("¿Importar estas recetas? Esto reemplazará el historial actual de esta computadora.")) {
+                    localStorage.setItem('db_medica', contenido);
+                    mostrarDatos();
+                    alert("✅ Base de datos importada con éxito.");
+                }
+            } catch (err) {
+                alert("Error: El archivo no es válido.");
+            }
+        };
+        reader.readAsText(archivo);
+    }
+
+    window.onload = mostrarDatos;
+</script>
+
+</body>
+</html>

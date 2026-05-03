@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Historial CEDEMER - Gestión de Datos</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; background: #e9ecef; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #1a73e8; padding-bottom: 15px; margin-bottom: 20px; }
+        h2 { color: #1a73e8; margin: 0; }
+        
+        .seccion-respaldo { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px dashed #adb5bd; display: flex; gap: 10px; align-items: center; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #1a73e8; color: white; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #dee2e6; }
+        tr:hover { background: #f8f9fa; }
+        
+        .btn { padding: 8px 15px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; text-decoration: none; display: inline-block; font-size: 13px; transition: 0.2s; }
+        .btn-back { background: #6c757d; color: white; }
+        .btn-open { background: #fbbc05; color: black; }
+        .btn-del { background: #d93025; color: white; }
+        .btn-backup { background: #28a745; color: white; }
+        .btn-import { background: #17a2b8; color: white; }
+        .badge { background: #e8f0fe; color: #1a73e8; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h2>📂 Historial de Relaciones</h2>
+        <a href="servicios.html" class="btn btn-back">⬅️ Volver a servicios</a>
+    </header>
+
+    <!-- Nueva sección para mover datos entre PCs -->
+    <div class="seccion-respaldo">
+        <strong>Mover a otra PC:</strong>
+        <button class="btn btn-backup" onclick="exportarBackup()">📥 Descargar Copia de Seguridad</button>
+        <div style="border-left: 1px solid #ccc; height: 30px; margin: 0 10px;"></div>
+        <label for="importFile" class="btn btn-import">📤 Subir Copia de Seguridad</label>
+        <input type="file" id="importFile" style="display:none" onchange="importarBackup(event)">
+    </div>
+
+    <table id="tabla-historial">
+        <thead>
+            <tr>
+                <th>Fecha Guardado</th>
+                <th>ARS</th>
+                <th>Código Dr.</th>
+                <th style="text-align:center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="cuerpo-historial"></tbody>
+    </table>
+</div>
+
+<script>
+    function cargarHistorial() {
+        const historial = JSON.parse(localStorage.getItem('cedemer_historico_global')) || [];
+        const cuerpo = document.getElementById('cuerpo-historial');
+        cuerpo.innerHTML = historial.length === 0 ? "<tr><td colspan='4' style='text-align:center'>No hay registros guardados.</td></tr>" : "";
+        
+        historial.slice().reverse().forEach((item) => {
+            const fila = cuerpo.insertRow();
+            fila.innerHTML = `
+                <td>${item.fechaGuardado}</td>
+                <td><span class="badge">${item.ars}</span></td>
+                <td>${item.codigo || '---'}</td>
+                <td style="text-align:center">
+                    <button class="btn btn-open" onclick="abrirRegistro(${item.id})">📂 Abrir</button>
+                    <button class="btn btn-del" onclick="eliminarRegistro(${item.id})">🗑️</button>
+                </td>
+            `;
+        });
+    }
+
+    function abrirRegistro(id) {
+        const historial = JSON.parse(localStorage.getItem('cedemer_historico_global'));
+        const registro = historial.find(r => r.id === id);
+        localStorage.setItem('cedemer_excel_db', JSON.stringify(registro));
+        window.location.href = 'servicios.html';
+    }
+
+    function eliminarRegistro(id) {
+        if(confirm("¿Seguro que quieres eliminar este registro?")) {
+            let historial = JSON.parse(localStorage.getItem('cedemer_historico_global'));
+            historial = historial.filter(r => r.id !== id);
+            localStorage.setItem('cedemer_historico_global', JSON.stringify(historial));
+            cargarHistorial();
+        }
+    }
+
+    // --- FUNCIONES PARA CAMBIAR DE COMPUTADORA ---
+
+    function exportarBackup() {
+        const datos = localStorage.getItem('cedemer_historico_global');
+        if (!datos || datos === "[]") return alert("No hay datos para exportar.");
+        
+        const blob = new Blob([datos], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BACKUP_CEDEMER_${new Date().toLocaleDateString()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function importarBackup(event) {
+        const archivo = event.target.files[0];
+        if (!archivo) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const contenido = e.target.result;
+                // Validamos que sea un JSON correcto
+                JSON.parse(contenido); 
+                
+                if (confirm("¿Importar estos datos? Esto reemplazará el historial actual de esta computadora.")) {
+                    localStorage.setItem('cedemer_historico_global', contenido);
+                    cargarHistorial();
+                    alert("✅ Datos importados con éxito.");
+                }
+            } catch (err) {
+                alert("Error: El archivo no es una copia de seguridad válida.");
+            }
+        };
+        reader.readAsText(archivo);
+    }
+
+    window.onload = cargarHistorial;
+</script>
+</body>
+</html>

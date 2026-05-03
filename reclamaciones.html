@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Reporte ARS - Dr. Stalin Rodríguez Polanco</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        @page {
+            size: letter landscape;
+            margin: 0;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #525659;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Panel de control lateral */
+        .no-print {
+            position: fixed;
+            left: 15px;
+            top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #fff;
+            padding: 15px;
+            border: 2px solid #444;
+            border-radius: 8px;
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            width: 230px;
+        }
+
+        .search-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+
+        .search-box input {
+            padding: 10px;
+            border: 2px solid #1a73e8;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .page {
+            width: 279.4mm; 
+            height: 215.9mm;
+            padding: 12mm 15mm;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            margin: 20px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #000;
+            page-break-after: always;
+        }
+
+        .hidden-page { display: none !important; }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            border-bottom: 2.5px solid black;
+            padding-bottom: 10px;
+        }
+
+        .logo-area {
+            width: 250px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-area img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .main-title {
+            font-size: 14pt;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            flex-grow: 1;
+            padding: 0 20px;
+        }
+
+        .doctor-info {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr 0.6fr;
+            gap: 15px;
+            font-size: 9.5pt;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .field-line { display: flex; align-items: center; }
+        
+        .field-line input {
+            border: none;
+            border-bottom: 1.5px solid black;
+            flex-grow: 1;
+            margin-left: 8px;
+            font-size: 10pt;
+            outline: none;
+            background: transparent;
+            padding: 2px 0;
+        }
+
+        .input-stalin {
+            border-bottom: 1.5px solid black !important;
+            color: #000;
+            font-weight: bold;
+            cursor: default;
+            pointer-events: none;
+        }
+
+        table { width: 100%; border-collapse: collapse; border: 2.5px solid black; }
+        th { border: 1.5px solid black; font-size: 8pt; padding: 8px 2px; background-color: #e5e5e5; text-transform: uppercase; }
+        td { border: 1px solid black; height: 28px; }
+        td input { width: 100%; height: 100%; border: none; padding: 0 5px; box-sizing: border-box; font-size: 9.5pt; outline: none; }
+
+        .footer-signatures {
+            margin-top: auto;
+            display: flex;
+            justify-content: space-around;
+            padding-top: 25px;
+            font-size: 10pt;
+            font-weight: bold;
+        }
+
+        .signature-box { width: 35%; border-top: 2px solid black; padding-top: 8px; text-align: center; }
+
+        button { padding: 9px; cursor: pointer; border-radius: 4px; font-weight: bold; border: 1px solid #333; text-transform: uppercase; font-size: 10px; }
+        .btn-print { background: #1a73e8; color: white; }
+        .btn-excel { background: #1d6f42; color: white; }
+        .btn-backup { background: #673ab7; color: white; }
+        .btn-clear { background: #c62828; color: white; }
+
+        @media print {
+            body { background: white; }
+            .page { margin: 0; border: none; box-shadow: none; display: flex !important; }
+            .no-print { display: none; }
+            th { background-color: #e5e5e5 !important; -webkit-print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <div class="search-box">
+        <input type="text" id="busquedaArs" placeholder="🔍 BUSCAR ARS..." onkeyup="filtrarPlanillas()">
+    </div>
+    <!-- Actualizado a 15 planillas -->
+    <button class="btn-print" onclick="window.print()">🖨️ Imprimir 15 Planillas</button>
+    <button class="btn-excel" onclick="exportarExcelTotal()">📊 Exportar a Excel</button>
+    <hr>
+    <button class="btn-backup" onclick="descargarBackup()">💾 Guardar Backup</button>
+    <button class="btn-backup" style="background:#4caf50" onclick="document.getElementById('importFile').click()">📂 Cargar Backup</button>
+    <input type="file" id="importFile" style="display:none" onchange="cargarBackup(event)">
+    <hr>
+    <button class="btn-clear" onclick="borrarDatosTotal()">🗑️ Limpiar Todo</button>
+</div>
+
+<div id="hojas-container"></div>
+
+<script>
+    const NOMBRE_DOCTOR = "Dr. Stalin Rodríguez Polanco";
+
+    // Lista actualizada: Se eliminaron SIMAG, META, BANRESERVAS, SALUD SEGURA y UNION
+    const CONFIG_ARS = [
+        { id: "gma", nombre: "ARS GMA", logo: "logo_GMA.png" },
+        { id: "metasalud", nombre: "ARS METASALUD", logo: "logo_METASALUD.png" },
+        { id: "asemap", nombre: "ARS ASEMAP", logo: "logo_ASEMAP.png" },
+        { id: "monumental", nombre: "ARS MONUMENTAL", logo: "logo_MONUMENTAL.png" },
+        { id: "uasd", nombre: "ARS SEGURO UASD", logo: "logo_SEGUROUASD.png" },
+        { id: "abel", nombre: "ARS ABEL GONZALEZ", logo: "logo_ABELGONZALEZ.png" },
+        { id: "reservas", nombre: "ARS RESERVAS", logo: "logo_RESERVAS.png" },
+        { id: "senasa", nombre: "SENASA", logo: "logo_SENASA.png" },
+        { id: "humano", nombre: "ARS HUMANO", logo: "logo_HUMANO.png" },
+        { id: "universal", nombre: "ARS UNIVERSAL", logo: "logo_UNIVERSAL.png" },
+        { id: "renacer", nombre: "ARS RENACER", logo: "logo_RENACER.png" },
+        { id: "futuro", nombre: "ARS FUTURO", logo: "logo_FUTURO.png" },
+        { id: "cmd", nombre: "ARS CMD", logo: "logo_CMD.png" },
+        { id: "asistencia", nombre: "ARS ASISTENCIA SANITARIA", logo: "logo_ASISTENCIASANITARIA.png" },
+        { id: "vision", nombre: "ARS VISION", logo: "logo_VISION.png" }
+    ];
+
+    const ROWS = 16;
+
+    function init() {
+        const db = JSON.parse(localStorage.getItem('multi_ars_db_stalin_v2')) || {};
+        const container = document.getElementById('hojas-container');
+        container.innerHTML = '';
+
+        CONFIG_ARS.forEach(ars => {
+            const page = document.createElement('div');
+            page.className = 'page';
+            page.id = `page-${ars.id}`;
+            page.dataset.nombreArs = ars.nombre.toLowerCase();
+            
+            page.innerHTML = `
+                <div class="header">
+                    <div class="logo-area">
+                        <img src="${ars.logo}" alt="${ars.nombre}" 
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'">
+                        <div style="display:none; border:1px dashed #ccc; width:100%; height:100%; align-items:center; justify-content:center; font-size:10px;">${ars.nombre}</div>
+                    </div>
+                    <div class="main-title">REPORTE CONSTANCIA ENTREGA DE RECLAMACIONES MEDICAS</div>
+                </div>
+
+                <div class="doctor-info">
+                    <div class="field-line">NOMBRE DEL MEDICO: <input type="text" class="input-stalin" value="${NOMBRE_DOCTOR}" readonly tabindex="-1"></div>
+                    <div class="field-line">CENTRO: <input type="text" data-ars="${ars.id}" data-field="centro" oninput="autoSave()" value="${db[ars.id]?.centro || ''}"></div>
+                    <div class="field-line">CÓDIGO: <input type="text" data-ars="${ars.id}" data-field="doc_code" oninput="autoSave()" value="${db[ars.id]?.doc_code || ''}"></div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 33%;">AFILIADO</th>
+                            <th style="width: 10%;">POLIZA</th>
+                            <th style="width: 14%;">AUTORIZACIÓN</th>
+                            <th style="width: 11%;">FECHA</th>
+                            <th style="width: 22%;">PROCEDIMIENTO</th>
+                            <th style="width: 10%;">MONTO</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-${ars.id}"></tbody>
+                </table>
+
+                <div class="footer-signatures">
+                    <div class="signature-box">RECIBIDO POR ${ars.nombre}</div>
+                    <div class="signature-box">FECHA Y SELLO DE RECIBIDO</div>
+                </div>
+            `;
+            container.appendChild(page);
+
+            const tbody = document.getElementById(`tabla-${ars.id}`);
+            for (let i = 1; i <= ROWS; i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c1" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c1`] || ''}"></td>
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c2" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c2`] || ''}"></td>
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c3" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c3`] || ''}"></td>
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c4" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c4`] || ''}"></td>
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c5" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c5`] || ''}"></td>
+                    <td><input type="text" data-ars="${ars.id}" data-cell="r${i}c6" oninput="autoSave()" value="${db[ars.id]?.[`r${i}c6`] || ''}"></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+    }
+
+    function filtrarPlanillas() {
+        const input = document.getElementById('busquedaArs').value.toLowerCase();
+        document.querySelectorAll('.page').forEach(p => {
+            p.classList.toggle('hidden-page', !p.dataset.nombreArs.includes(input));
+        });
+    }
+
+    function autoSave() {
+        const data = {};
+        document.querySelectorAll('input[data-ars]').forEach(input => {
+            const arsId = input.dataset.ars;
+            if (!arsId) return;
+            if (!data[arsId]) data[arsId] = {};
+            if (input.dataset.field) data[arsId][input.dataset.field] = input.value;
+            if (input.dataset.cell) data[arsId][input.dataset.cell] = input.value;
+        });
+        localStorage.setItem('multi_ars_db_stalin_v2', JSON.stringify(data));
+    }
+
+    function descargarBackup() {
+        const data = localStorage.getItem('multi_ars_db_stalin_v2');
+        if (!data) return alert("No hay datos para respaldar.");
+        const blob = new Blob([data], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `backup_stalin_final.json`;
+        a.click();
+    }
+
+    function cargarBackup(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                JSON.parse(e.target.result);
+                localStorage.setItem('multi_ars_db_stalin_v2', e.target.result);
+                location.reload();
+            } catch (err) { alert("Archivo inválido."); }
+        };
+        reader.readAsText(file);
+    }
+
+    function borrarDatosTotal() {
+        if (confirm("¿Desea borrar todos los registros de las planillas?")) {
+            localStorage.removeItem('multi_ars_db_stalin_v2');
+            location.reload();
+        }
+    }
+
+    function exportarExcelTotal() {
+        const db = JSON.parse(localStorage.getItem('multi_ars_db_stalin_v2')) || {};
+        const wb = XLSX.utils.book_new();
+        CONFIG_ARS.forEach(ars => {
+            const dataArs = db[ars.id] || {};
+            const sheetData = [
+                [ars.nombre],
+                ["Médico:", NOMBRE_DOCTOR, "Centro:", dataArs.centro || '', "Código:", dataArs.doc_code || ''],
+                ["AFILIADO", "POLIZA", "AUTORIZACIÓN", "FECHA", "PROCEDIMIENTO", "MONTO"]
+            ];
+            for (let i = 1; i <= ROWS; i++) {
+                sheetData.push([
+                    dataArs[`r${i}c1`] || '', dataArs[`r${i}c2`] || '', dataArs[`r${i}c3`] || '',
+                    dataArs[`r${i}c4`] || '', dataArs[`r${i}c5`] || '', dataArs[`r${i}c6`] || ''
+                ]);
+            }
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheetData), ars.nombre.substring(0, 31));
+        });
+        XLSX.writeFile(wb, "Reporte_Masivo_ARS.xlsx");
+    }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
